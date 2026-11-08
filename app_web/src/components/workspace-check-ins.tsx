@@ -6,19 +6,21 @@ import { saveCheckInAction } from '../../app/actions';
 import type { CheckInRecord } from '@/lib/server/workspaces';
 import { Button, Card, Chip, Display, FieldLabel, inputClass, textareaClass } from '@/components/ui';
 
-/** check_in_date arrives as a stringified Date from Postgres — normalize it. */
+/** check_in_date arrives as YYYY-MM-DD; display it without shifting across time zones. */
 function checkInDateParts(value: string): { display: string; inputValue: string } {
-  const parsed = new Date(value);
+  const parsed = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) {
     return { display: value, inputValue: value };
   }
   return {
-    display: parsed.toLocaleDateString(undefined, {
+    // Fixed locale and time zone so the server render and the browser hydrate the same text.
+    display: parsed.toLocaleDateString('en-GB', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
+      timeZone: 'UTC',
     }),
-    inputValue: parsed.toISOString().slice(0, 10),
+    inputValue: value,
   };
 }
 

@@ -4,7 +4,12 @@
     {
       "name": "web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:web"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "personal-trainer-frontend"
+      ],
       "port": 3000
     }
   ]

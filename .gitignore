@@ -5,10 +5,6 @@ workspaces
 .env*.local
 zsnippets
 
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
 node_modules/
 .next/
 .vercel/

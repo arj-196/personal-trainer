@@ -8,7 +8,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./workout": "./src/workout.ts",
-    "./recipes": "./src/recipes.ts"
+    "./recipes": "./src/recipes.ts",
+    "./exercise-library": "./src/exercise-library.ts",
+    "./plan-draft": "./src/plan-draft.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -17,5 +20,8 @@
   "devDependencies": {
     "typescript": "6.0.2",
     "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   }
 }

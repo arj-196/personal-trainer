@@ -4,6 +4,7 @@ WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY app_web/package.json app_web/package.json
 COPY packages/shared/package.json packages/shared/package.json
+COPY packages/db/package.json packages/db/package.json
 
 RUN npm install
 RUN arch="$(dpkg --print-architecture)" \

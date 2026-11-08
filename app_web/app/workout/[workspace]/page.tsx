@@ -1,11 +1,11 @@
 import Link from 'next/link';
 
 import { DayProgressChip } from '@/components/day-progress-chip';
+import { CoachInClaudeCard } from '@/components/coach-in-claude-card';
 import { RememberWorkspace } from '@/components/remember-workspace';
-import { WorkoutGenerationPanel } from '@/components/workout-generation-panel';
 import { ButtonLink, Card, Chip, Display, EmptyState } from '@/components/ui';
 import { buildWorkoutDayBlocks } from '@/lib/workout-helpers';
-import { planMetaShort, readWorkoutPlan } from '@/lib/trainer-data';
+import { readWorkoutPlan } from '@/lib/trainer-data';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,19 +42,17 @@ export default async function WorkoutPage({
               className="font-display text-[14px]"
               href={`/workspace/${encodeURIComponent(workspace)}`}
             >
-              Generate a plan →
+              Set up the profile →
             </ButtonLink>
           }
         >
-          The coach needs an Athlete Profile to work with. Set it up, then generate your first
-          plan.
+          The coach needs an Athlete Profile to work with. Set it up, then ask Claude for your
+          first plan.
         </EmptyState>
-        <WorkoutGenerationPanel workspace={workspace} />
+        <CoachInClaudeCard />
       </div>
     );
   }
-
-  const metaShort = planMetaShort(plan.meta);
 
   return (
     <div className="flex flex-col gap-3.5 px-[18px] pb-6 pt-4">
@@ -98,12 +96,6 @@ export default async function WorkoutPage({
           </div>
         ) : null}
       </header>
-
-      <WorkoutGenerationPanel
-        workspace={workspace}
-        planTitle={plan.title}
-        planMetaShort={metaShort}
-      />
 
       {plan.days.map((day, index) => {
         const blockCount = buildWorkoutDayBlocks(day).length;

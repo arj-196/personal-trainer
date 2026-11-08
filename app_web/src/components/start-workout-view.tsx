@@ -17,7 +17,6 @@ import { advanceTimerPhase, type TimerPhase } from '@/lib/workout-timer-state';
 import { ButtonLink, cx } from '@/components/ui';
 
 import { WorkoutBlockCard, type BlockCardState } from './workout-block-card';
-import { WorkoutSessionChat } from './workout-session-chat';
 
 type StartWorkoutViewProps = {
   day: WorkoutDay;
@@ -108,7 +107,6 @@ export function StartWorkoutView({ day, workspace }: StartWorkoutViewProps) {
   const [currentSet, setCurrentSet] = useState(1);
   const [pendingStartBlockIndex, setPendingStartBlockIndex] = useState<number | null>(null);
   const [isStopwatchVisible, setIsStopwatchVisible] = useState(false);
-  const [isChatVisible, setIsChatVisible] = useState(false);
   const [zoomedBlockIndex, setZoomedBlockIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -487,14 +485,6 @@ export function StartWorkoutView({ day, workspace }: StartWorkoutViewProps) {
       >
         <button
           type="button"
-          onClick={() => setIsChatVisible((current) => !current)}
-          aria-label={isChatVisible ? 'Hide coach chat' : 'Ask Arnold'}
-          className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-ln bg-card font-display text-[16px] font-extrabold text-ink shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
-        >
-          A
-        </button>
-        <button
-          type="button"
           onClick={toggleStopwatchVisibility}
           aria-label={isStopwatchVisible ? 'Hide timer' : 'Show timer'}
           title={
@@ -507,14 +497,6 @@ export function StartWorkoutView({ day, workspace }: StartWorkoutViewProps) {
           <TimerIcon />
         </button>
       </div>
-
-      <WorkoutSessionChat
-        workspace={workspace}
-        dayHeading={day.heading}
-        isOpen={isChatVisible}
-        isStopwatchVisible={isStopwatchVisible}
-        onClose={() => setIsChatVisible(false)}
-      />
 
       {/* timer dock */}
       {isStopwatchVisible ? (

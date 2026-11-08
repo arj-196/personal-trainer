@@ -1,0 +1,52 @@
+# Advisory CI: Vercel deploys the web app from main on its own; these checks do not gate it.
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: personal_trainer
+          POSTGRES_USER: personal_trainer
+          POSTGRES_PASSWORD: personal_trainer
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U personal_trainer -d personal_trainer"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://personal_trainer:personal_trainer@localhost:5432/personal_trainer
+      INTEGRATION_DATABASE_URL: postgresql://personal_trainer:personal_trainer@localhost:5432/personal_trainer
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Apply migrations
+        run: npm run migrate -w @personal-trainer/db
+
+      - name: Run tests
+        run: npm run test --workspaces --if-present

@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { AthleteProfileEditor } from '@/components/athlete-profile-editor';
+import { CoachInClaudeCard } from '@/components/coach-in-claude-card';
 import { RememberWorkspace } from '@/components/remember-workspace';
-import { WorkoutGenerationPanel } from '@/components/workout-generation-panel';
 import { WorkspaceCheckIns } from '@/components/workspace-check-ins';
 import { Chip, Display } from '@/components/ui';
 import { listCheckIns, readAthleteProfile } from '@/lib/server/workspaces';
@@ -48,11 +48,7 @@ export default async function WorkspacePage({
 
       <AthleteProfileEditor workspace={workspace} profile={profile} />
 
-      <WorkoutGenerationPanel
-        workspace={workspace}
-        planTitle={plan?.title ?? null}
-        planMetaShort={metaShort}
-      />
+      <CoachInClaudeCard planTitle={plan?.title ?? null} planMetaShort={metaShort} />
 
       <WorkspaceCheckIns
         workspace={workspace}

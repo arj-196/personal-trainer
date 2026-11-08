@@ -44,7 +44,9 @@ export async function proxy(request: NextRequest) {
     pathname === '/login' ||
     pathname.startsWith('/_next/') ||
     pathname === '/favicon.ico' ||
-    pathname.startsWith('/api/login');
+    pathname.startsWith('/api/login') ||
+    // The MCP endpoint authenticates with its own bearer key (TRAINER_MCP_KEY).
+    pathname === '/api/mcp';
 
   if (isPublicRoute) {
     return NextResponse.next();

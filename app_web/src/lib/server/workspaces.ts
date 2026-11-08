@@ -1,5 +1,6 @@
 import { normalizeWorkoutPlan, type UserProfileSummary, type WorkoutPlan } from '@personal-trainer/shared/workout';
 
+import { toIsoDate } from './dates';
 import { query, queryOne } from './db';
 import { createLogger } from './logger';
 
@@ -185,7 +186,7 @@ export async function listCheckIns(workspace: string): Promise<CheckInRecord[]> 
   );
   return rows.map((row) => ({
     id: String(row.id),
-    checkInDate: String(row.check_in_date),
+    checkInDate: toIsoDate(row.check_in_date),
     workoutsCompleted: Number(row.workouts_completed),
     workoutsPlanned: Number(row.workouts_planned),
     averageDifficulty: Number(row.average_difficulty),

@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "personal-trainer": {
+      "type": "http",
+      "url": "${TRAINER_MCP_URL:-http://localhost:3000/api/mcp}",
+      "headers": {
+        "Authorization": "Bearer ${TRAINER_MCP_KEY:-dev-mcp-key}"
+      }
+    }
+  }
+}
