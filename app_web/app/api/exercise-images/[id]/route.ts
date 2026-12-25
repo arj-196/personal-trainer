@@ -12,6 +12,8 @@ export async function GET(_: Request, context: { params: Promise<{ id: string }>
     headers: {
       'Content-Type': image.contentType,
       'X-Content-Type-Options': 'nosniff',
+      // Drawings are SVG; opened directly, they must not be able to run or load anything.
+      'Content-Security-Policy': "default-src 'none'; sandbox",
       // An id always serves the same picture; private because the app is behind a login.
       'Cache-Control': 'private, max-age=31536000, immutable',
     },

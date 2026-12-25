@@ -9,7 +9,7 @@ Workout Plans used to come from a fixed DeepSeek prompt pipeline (draft → Arno
 **Why the web app and not the Python service.** With generation and session chat gone, the Python service had nothing left to serve, and Vercel already hosts the app next to the same database. Hosting the MCP there leaves one deployable and one language. The migration runner and the prod↔local sync were ported to a TypeScript CLI (`packages/db`), plan validation and the exercise catalog to `packages/shared`.
 
 **Consequences.**
-- No LLM calls remain in the app (exercise images are the later exception, see [0005](0005-exercise-images-required.md)): OpenRouter, the generation job queue (table dropped in migration `0003`), the in-workout Arnold chat, and the Jinja prompts are deleted. Mid-workout questions go to the `trainer-workout-qa` skill.
+- No LLM calls remain in the app: OpenRouter, the generation job queue (table dropped in migration `0003`), the in-workout Arnold chat, and the Jinja prompts are deleted. Mid-workout questions go to the `trainer-workout-qa` skill.
 - The caretaker deploy on the Mac mini is retired. Production migrations are no longer automatic: run `npm run cli -w @personal-trainer/db -- migrate --prod` before deploying a change that needs them. Migrations are now tracked in `schema_migrations` instead of re-running every file.
 - Exercise names are mapped to the catalog by exact (case- and whitespace-insensitive) match. The old fuzzy canonicalization is replaced by `validate_plan` warnings that suggest the closest catalog names, since Claude can act on them.
 - The Python-only extras are gone: filesystem and recipe importers, Apple Notes publishing, and the wger catalog builder. The catalog JSON is kept as static data.

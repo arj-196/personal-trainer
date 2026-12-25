@@ -137,7 +137,7 @@ export function WorkoutBlockCard({
             />
           </button>
           <div className="-mt-0.5 text-center text-[10px] text-fnt">
-            {isGeneratedImageUrl(imageUrl) ? 'AI-generated · ' : ''}tap image to enlarge
+            {isGeneratedImageUrl(imageUrl) ? 'Drawn by Claude · ' : ''}tap image to enlarge
           </div>
         </>
       ) : block.kind === 'exercise' ? (

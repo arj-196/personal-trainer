@@ -11,8 +11,8 @@ import {
 import { exerciseImagePath, GENERATED_IMAGE_PREFIX, type WorkoutPlan } from '@personal-trainer/shared/workout';
 
 import { query, queryOne } from './db';
+import { sanitizeDrawing } from './exercise-drawing';
 import { requireImageType } from './image-format';
-import { generatePicture } from './image-generator';
 import { createLogger } from './logger';
 
 const logger = createLogger('app_web.server.exercise-images');
@@ -20,7 +20,6 @@ const DOWNLOAD_TIMEOUT_MS = 15_000;
 
 export type ExerciseImage = { contentType: string; data: Buffer };
 export type GeneratedImage = { id: string; name: string };
-export type GeneratedImageDraft = GeneratedImage & ExerciseImage;
 
 async function readStoredImage(id: string): Promise<ExerciseImage | null> {
   const row = await queryOne<{ content_type: string; data: Buffer }>(
@@ -70,7 +69,7 @@ export async function readExerciseImage(id: string): Promise<ExerciseImage | nul
   }
 }
 
-/** Approved generated images, newest per exercise. */
+/** Approved drawings, newest per exercise. */
 export async function listGeneratedImages(): Promise<GeneratedImage[]> {
   return query<GeneratedImage>(
     `
@@ -98,22 +97,22 @@ export async function findUnavailableCatalogImages(names: string[]): Promise<str
   return names.filter((_, index) => !available[index]);
 }
 
-/** Generate an image and store it as a draft; the app ignores it until it is approved. */
-export async function draftExerciseImage(name: string, description: string): Promise<GeneratedImageDraft> {
-  const picture = await generatePicture(name, description);
+/** Store Claude's SVG drawing as a draft; the app ignores it until it is approved. */
+export async function draftExerciseDrawing(name: string, svg: string): Promise<GeneratedImage> {
+  const data = Buffer.from(sanitizeDrawing(svg));
   const id = `${GENERATED_IMAGE_PREFIX}${randomUUID()}`;
   await query(
     `
     INSERT INTO exercise_images (id, exercise_name, name_key, source, status, content_type, data, origin)
-    VALUES ($1, $2, $3, 'generated', 'draft', $4, $5, $6)
+    VALUES ($1, $2, $3, 'generated', 'draft', 'image/svg+xml', $4, 'claude')
     `,
-    [id, name, exerciseNameKey(name), picture.contentType, picture.data, picture.model]
+    [id, name, exerciseNameKey(name), data]
   );
-  logger.info('Stored image draft', { id, name, bytes: picture.data.length });
-  return { id, name, contentType: picture.contentType, data: picture.data };
+  logger.info('Stored image draft', { id, name, bytes: data.length });
+  return { id, name };
 }
 
-/** Approve a generated draft; it becomes the image for its exercise everywhere. */
+/** Approve a drawing; it becomes the image for its exercise everywhere. */
 export async function approveExerciseImage(id: string): Promise<GeneratedImage | null> {
   const image = await queryOne<GeneratedImage>(
     `
@@ -130,7 +129,7 @@ export async function approveExerciseImage(id: string): Promise<GeneratedImage |
 }
 
 /**
- * Point every exercise at its current image: an approved generated one first, then the catalog's.
+ * Point every exercise at its current image: an approved drawing first, then the catalog's.
  * Resolving on read lets plans published earlier pick up images added since.
  */
 export async function withExerciseImages(plan: WorkoutPlan): Promise<WorkoutPlan> {
@@ -138,7 +137,7 @@ export async function withExerciseImages(plan: WorkoutPlan): Promise<WorkoutPlan
   try {
     generated = new Map((await listGeneratedImages()).map((image) => [exerciseNameKey(image.name), image.id]));
   } catch (error) {
-    logger.error('Reading generated images failed; using catalog images only', { error: String(error) });
+    logger.error('Reading drawings failed; using catalog images only', { error: String(error) });
   }
   return {
     ...plan,

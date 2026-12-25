@@ -1,9 +1,10 @@
 import { buildSamplePlanDraft } from '@personal-trainer/shared/testing';
 import { describe, expect, it, vi } from 'vitest';
 
+import { DrawingError } from '../exercise-drawing';
 import type { PlanVersionRecord } from '../plans';
 import type { AthleteProfileRecord, CheckInRecord } from '../workspaces';
-import { createTrainerTools, ImageToolResult, TrainerToolError, type TrainerData, type TrainerTool } from './tools';
+import { createTrainerTools, TrainerToolError, type TrainerData, type TrainerTool } from './tools';
 
 vi.mock('../logger', () => ({
   createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
@@ -73,12 +74,7 @@ function createFakeData(profile: AthleteProfileRecord | null = buildProfile()) {
     publishPlan: vi.fn(async () => ({ id: 'plan-3', version: 3, generatedOn: '2026-11-08' })),
     listGeneratedImages: vi.fn(async (): Promise<Array<{ id: string; name: string }>> => []),
     findUnavailableCatalogImages: vi.fn(async (): Promise<string[]> => []),
-    draftExerciseImage: vi.fn(async (name: string) => ({
-      id: 'ai-1',
-      name,
-      contentType: 'image/png',
-      data: Buffer.from('png'),
-    })),
+    draftExerciseDrawing: vi.fn(async (name: string) => ({ id: 'ai-1', name })),
     approveExerciseImage: vi.fn(async (id: string) => (id === 'ai-1' ? { id, name: 'Copenhagen Plank' } : null)),
     newId: vi.fn(() => 'new-id'),
   } satisfies TrainerData;
@@ -111,7 +107,7 @@ describe('createTrainerTools', () => {
       'list_plans',
       'get_plan',
       'search_exercises',
-      'generate_exercise_image',
+      'save_exercise_drawing',
       'approve_exercise_image',
       'validate_plan',
       'publish_plan',
@@ -231,14 +227,11 @@ describe('search_exercises', () => {
 });
 
 describe('exercise image tools', () => {
-  const description = 'Side plank with the top leg resting on a bench.';
-
-  it('drafts an image with a preview link and the picture itself', async () => {
+  it('saves a drawing as a draft with a preview link', async () => {
     const data = createFakeData();
-    const result = await run(data, 'generate_exercise_image', { name: ' Copenhagen Plank ', description });
-    expect(data.draftExerciseImage).toHaveBeenCalledWith('Copenhagen Plank', description);
-    expect(result).toBeInstanceOf(ImageToolResult);
-    expect((result as ImageToolResult).payload).toMatchObject({
+    const result = await run(data, 'save_exercise_drawing', { name: ' Copenhagen Plank ', svg: '<svg/>' });
+    expect(data.draftExerciseDrawing).toHaveBeenCalledWith('Copenhagen Plank', '<svg/>');
+    expect(result).toMatchObject({
       image_id: 'ai-1',
       status: 'draft',
       preview_url: expect.stringMatching(/^http.*\/api\/exercise-images\/ai-1$/),
@@ -246,16 +239,24 @@ describe('exercise image tools', () => {
     expect(data.approveExerciseImage).not.toHaveBeenCalled();
   });
 
+  it('explains why a drawing was refused', async () => {
+    const data = createFakeData();
+    data.draftExerciseDrawing.mockRejectedValueOnce(new DrawingError('Element <script> is not allowed.'));
+    await expect(run(data, 'save_exercise_drawing', { name: 'X', svg: '<svg/>' })).rejects.toThrow(
+      new TrainerToolError('Drawing was not saved: Element <script> is not allowed.')
+    );
+  });
+
   it('approves a draft and rejects unknown ids', async () => {
     expect(await run(createFakeData(), 'approve_exercise_image', { image_id: 'ai-1' })).toMatchObject({ status: 'approved' });
     await expect(run(createFakeData(), 'approve_exercise_image', { image_id: 'nope' })).rejects.toThrow(TrainerToolError);
   });
 
-  it('lists approved generated images in search results', async () => {
+  it('lists approved drawings in search results', async () => {
     const data = createFakeData();
     data.listGeneratedImages.mockResolvedValueOnce([{ id: 'ai-1', name: 'Copenhagen Plank' }]);
     const result = await run(data, 'search_exercises', { query: 'copenhagen planks' });
-    expect(result).toMatchObject({ results: [{ name: 'Copenhagen Plank', generated: true }, expect.anything()] });
+    expect(result).toMatchObject({ results: [{ name: 'Copenhagen Plank', drawn_by_claude: true }, expect.anything()] });
   });
 });
 
@@ -324,7 +325,7 @@ describe('publish_plan', () => {
     expect(data.publishPlan).not.toHaveBeenCalled();
   });
 
-  it('accepts an approved generated image, also in place of a catalog one', async () => {
+  it('accepts an approved drawing, also in place of a catalog one', async () => {
     const data = createFakeData();
     data.listGeneratedImages.mockResolvedValueOnce([
       { id: 'ai-1', name: 'Copenhagen Plank' },

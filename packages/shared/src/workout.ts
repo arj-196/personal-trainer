@@ -100,7 +100,7 @@ export function toggleWorkoutBlock(completedIds: string[], blockId: string): str
 }
 
 const EXERCISE_IMAGE_ROUTE = '/api/exercise-images/';
-/** Id prefix of AI-generated exercise images, so the app can label them. */
+/** Id prefix of images Claude drew, so the app can label them. */
 export const GENERATED_IMAGE_PREFIX = 'ai-';
 
 export function exerciseImagePath(imageId: string): string {

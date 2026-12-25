@@ -27,7 +27,7 @@ Done when the athlete has answered or said to go ahead.
 
 Write the plan JSON following [plan-rules.md](plan-rules.md). Run `validate_plan` with the workspace and fix every error and every warning you can act on.
 
-Done when `validate_plan` returns `valid: true`, each remaining warning is one you chose to keep, and each missing image is one you will generate after the review loop.
+Done when `validate_plan` returns `valid: true`, each remaining warning is one you chose to keep, and each missing image is one you will draw after the review loop.
 
 ## 4. Run the review loop
 
@@ -43,6 +43,6 @@ Show the athlete:
 - what changed from the current plan and why;
 - the debate: per round, Arnold's and Dr Mike's blocking issues and how each was resolved, plus anything still unresolved;
 - remaining `validate_plan` warnings;
-- the preview link of each generated image, to accept or reject.
+- each new drawing, to accept or reject.
 
 Then ask: publish, or remarks? New remarks join the athlete remarks and send you back to step 3. Every image must be accepted and `validate_plan` must return `publishable: true` before publishing. On an explicit "publish" (or "y"), call `publish_plan` with `generated_by` set to `claude (Arnold + Dr Mike approved)`, or `claude (review limit reached)` when the loop ended unapproved, and report the new version number. The app shows it immediately.

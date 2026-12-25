@@ -5,14 +5,14 @@ import { createMcpHandler } from 'mcp-handler';
 
 import {
   approveExerciseImage,
-  draftExerciseImage,
+  draftExerciseDrawing,
   findUnavailableCatalogImages,
   listGeneratedImages,
 } from '../exercise-images';
 import { createLogger } from '../logger';
 import { listPlanVersions, publishPlan, readPlanVersion } from '../plans';
 import { listCheckIns, listWorkspaces, readAthleteProfile, saveAthleteProfile, upsertCheckIn } from '../workspaces';
-import { createTrainerTools, ImageToolResult, TrainerToolError, type TrainerData, type TrainerTool } from './tools';
+import { createTrainerTools, TrainerToolError, type TrainerData, type TrainerTool } from './tools';
 
 const logger = createLogger('app_web.mcp.server');
 
@@ -30,7 +30,7 @@ const postgresTrainerData: TrainerData = {
   publishPlan,
   listGeneratedImages,
   findUnavailableCatalogImages,
-  draftExerciseImage,
+  draftExerciseDrawing,
   approveExerciseImage,
   newId: randomUUID,
 };
@@ -42,32 +42,12 @@ function textResult(payload: unknown, isError = false) {
   };
 }
 
-/** Inline images above this size would push the JSON response past Vercel's 4.5 MB limit. */
-const MAX_INLINE_IMAGE_BYTES = 2.5 * 1024 * 1024;
-
-function toolResult(result: unknown) {
-  if (!(result instanceof ImageToolResult)) {
-    return textResult(result);
-  }
-  const { payload, image } = result;
-  const text = textResult(payload);
-  if (image.data.length > MAX_INLINE_IMAGE_BYTES) {
-    return text;
-  }
-  return {
-    content: [
-      ...text.content,
-      { type: 'image' as const, data: image.data.toString('base64'), mimeType: image.contentType },
-    ],
-  };
-}
-
 /** Run a tool and turn its outcome into an MCP tool result; failures become isError results. */
 export async function callTrainerTool(tool: TrainerTool, args: unknown) {
   try {
     const result = await tool.run(args as never);
     logger.info('Tool call succeeded', { tool: tool.name });
-    return toolResult(result);
+    return textResult(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof TrainerToolError) {

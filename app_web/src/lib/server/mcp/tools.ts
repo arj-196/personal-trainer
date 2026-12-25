@@ -9,7 +9,8 @@ import { exerciseImagePath } from '@personal-trainer/shared/workout';
 import { z } from 'zod';
 
 import { createLogger } from '../logger';
-import type { GeneratedImage, GeneratedImageDraft } from '../exercise-images';
+import { DrawingError, MAX_DRAWING_LENGTH } from '../exercise-drawing';
+import type { GeneratedImage } from '../exercise-images';
 import type { PlanVersionRecord, PlanVersionSummary, PublishedPlan } from '../plans';
 import type { AthleteProfileRecord, CheckInRecord } from '../workspaces';
 import type { MissingImage, PlanAthleteContext, WorkoutPlanDraft } from '@personal-trainer/shared/plan-draft';
@@ -32,18 +33,10 @@ export type TrainerData = {
   ): Promise<PublishedPlan>;
   listGeneratedImages(): Promise<GeneratedImage[]>;
   findUnavailableCatalogImages(names: string[]): Promise<string[]>;
-  draftExerciseImage(name: string, description: string): Promise<GeneratedImageDraft>;
+  draftExerciseDrawing(name: string, svg: string): Promise<GeneratedImage>;
   approveExerciseImage(id: string): Promise<GeneratedImage | null>;
   newId(): string;
 };
-
-/** A tool result that also shows a picture in the conversation. */
-export class ImageToolResult {
-  constructor(
-    readonly payload: Record<string, unknown>,
-    readonly image: { data: Buffer; contentType: string }
-  ) {}
-}
 
 /** An expected failure the caller can fix (unknown workspace, invalid plan). */
 export class TrainerToolError extends Error {}
@@ -339,7 +332,7 @@ export function createTrainerTools(data: TrainerData): TrainerTool[] {
       name: 'search_exercises',
       title: 'Search exercise catalog',
       description:
-        'Search the exercises that have an image: the catalog plus approved generated images. Use the returned name verbatim when it is the same movement. When none is, use generate_exercise_image.',
+        'Search the exercises that have an image: the catalog plus approved drawings. Use the returned name verbatim when it is the same movement. When none is, draw it and use save_exercise_drawing.',
       inputSchema: z.object({
         query: z.string().min(1).describe('Exercise name or keywords, e.g. "romanian deadlift" or "row".'),
         limit: z.number().int().min(1).max(25).default(8),
@@ -348,38 +341,43 @@ export function createTrainerTools(data: TrainerData): TrainerTool[] {
       run: async ({ query, limit }) => {
         const generated = (await data.listGeneratedImages())
           .filter(({ name }) => nameSimilarity(exerciseNameKey(query), exerciseNameKey(name)) >= GENERATED_MATCH_SCORE)
-          .map(({ name }) => ({ name, hasImage: true, generated: true }));
+          .map(({ name }) => ({ name, hasImage: true, drawn_by_claude: true }));
         return { results: [...generated, ...searchExercises(query, limit)].slice(0, limit) };
       },
     }),
 
     defineTool({
-      name: 'generate_exercise_image',
-      title: 'Generate exercise image',
+      name: 'save_exercise_drawing',
+      title: 'Save exercise drawing',
       description:
-        'Draw an AI image for an exercise that has none, or whose image shows the wrong movement. Costs money, so search_exercises first. Saves a draft the app does not use yet: check the form yourself, show the athlete the preview_url, and call approve_exercise_image only when they accept it. Can take a minute.',
+        'Save an SVG you drew for an exercise that has no image, or whose image shows the wrong movement. Use search_exercises first; a catalog photo is better when one fits. Saves a draft the app does not use yet: show the athlete the drawing and call approve_exercise_image only when they accept it.',
       inputSchema: z.object({
         name: z.string().trim().min(1).max(100).describe('Exercise name exactly as the plan will use it.'),
-        description: z
+        svg: z
           .string()
-          .trim()
-          .min(20)
-          .max(800)
-          .describe('The working position to draw: body position, joint angles, equipment, grip, and what moves.'),
+          .min(1)
+          .max(MAX_DRAWING_LENGTH)
+          .describe(
+            'Must start with <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">. Plain shapes only (g, path, rect, circle, ellipse, line, polyline, polygon) with presentation attributes; no text, style, gradients, or links.'
+          ),
       }),
-      annotations: { ...WRITE, openWorldHint: true },
-      run: async ({ name, description }) => {
-        const draft = await data.draftExerciseImage(name, description);
-        return new ImageToolResult(
-          {
+      annotations: WRITE,
+      run: async ({ name, svg }) => {
+        try {
+          const draft = await data.draftExerciseDrawing(name, svg);
+          return {
             image_id: draft.id,
             exercise: draft.name,
             status: 'draft',
             preview_url: imagePreviewUrl(draft.id),
-            next: 'Show the athlete preview_url (needs the app login) and approve only on their explicit OK.',
-          },
-          draft
-        );
+            next: 'Show the athlete the drawing (preview_url needs the app login) and approve only on their explicit OK.',
+          };
+        } catch (error) {
+          if (error instanceof DrawingError) {
+            throw new TrainerToolError(`Drawing was not saved: ${error.message}`);
+          }
+          throw error;
+        }
       },
     }),
 
@@ -387,13 +385,13 @@ export function createTrainerTools(data: TrainerData): TrainerTool[] {
       name: 'approve_exercise_image',
       title: 'Approve exercise image',
       description:
-        'Make a generated draft the image for its exercise in every plan. Call only after the athlete has seen this exact image and accepted it.',
-      inputSchema: z.object({ image_id: z.string().min(1).describe('image_id returned by generate_exercise_image.') }),
+        'Make a saved drawing the image for its exercise in every plan. Call only after the athlete has seen this exact image and accepted it.',
+      inputSchema: z.object({ image_id: z.string().min(1).describe('image_id returned by save_exercise_drawing.') }),
       annotations: { ...WRITE, idempotentHint: true },
       run: async ({ image_id }) => {
         const image = await data.approveExerciseImage(image_id);
         if (!image) {
-          throw new TrainerToolError(`No generated image '${image_id}'. Use generate_exercise_image first.`);
+          throw new TrainerToolError(`No drawing '${image_id}'. Use save_exercise_drawing first.`);
         }
         return { image_id: image.id, exercise: image.name, status: 'approved' };
       },
@@ -458,7 +456,7 @@ export function createTrainerTools(data: TrainerData): TrainerTool[] {
         if (blocked.length > 0) {
           logger.warn('Refused plan with missing images', { workspace, exercises: blocked.map(({ exercise }) => exercise) });
           throw new TrainerToolError(
-            `Nothing was published; these exercises have no usable image:\n${describeMissing(blocked)}\nUse a name from search_exercises, or generate_exercise_image and approve_exercise_image.`
+            `Nothing was published; these exercises have no usable image:\n${describeMissing(blocked)}\nUse a name from search_exercises, or save_exercise_drawing and approve_exercise_image.`
           );
         }
         const published = await data.publishPlan(workspace, result.plan, {

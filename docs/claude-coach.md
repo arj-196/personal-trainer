@@ -18,15 +18,15 @@ Arnold (`arnold`) and Dr Mike (`dr-mike`) are subagents in [`.claude/agents`](..
 
 ## MCP tools
 
-`list_workspaces`, `get_profile`, `update_profile`, `list_check_ins`, `save_check_in`, `get_current_plan`, `list_plans`, `get_plan`, `search_exercises`, `generate_exercise_image`, `approve_exercise_image`, `validate_plan`, `publish_plan`. Every publish creates a new plan version; to roll back, ask Claude to re-publish an older version.
+`list_workspaces`, `get_profile`, `update_profile`, `list_check_ins`, `save_check_in`, `get_current_plan`, `list_plans`, `get_plan`, `search_exercises`, `save_exercise_drawing`, `approve_exercise_image`, `validate_plan`, `publish_plan`. Every publish creates a new plan version; to roll back, ask Claude to re-publish an older version.
 
 ## Exercise images
 
-`publish_plan` refuses a plan with an exercise that has no image. When no catalog exercise fits, Claude generates an image and sends you a preview link (open it while logged in to the app); it is used only once you accept it. Decision record: [ADR 0005](adr/0005-exercise-images-required.md).
+`publish_plan` refuses a plan with an exercise that has no image. When no catalog exercise fits, Claude draws a flat illustration and shows it to you; it is used only once you accept it. Decision record: [ADR 0005](adr/0005-exercise-images-required.md).
 
 ## Cloud setup (web and phone)
 
-1. **Vercel** — add `TRAINER_MCP_KEY` to the web app's environment variables (generate one with `openssl rand -hex 32`) and redeploy. Add `OPENROUTER_API_KEY` too, to let Claude generate missing exercise images.
+1. **Vercel** — add `TRAINER_MCP_KEY` to the web app's environment variables (generate one with `openssl rand -hex 32`) and redeploy.
 2. **Claude Code environment** — at claude.ai/code, create an environment:
    - Network access: **Custom**, keep the default package registries, and add your web app's domain (e.g. `trainer.example.com`).
    - Environment variables:

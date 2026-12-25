@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+<rect width="800" height="600" fill="#f5f0e6"/>
+<rect y="486" width="800" height="114" fill="#e6dfce"/>
+<ellipse cx="400" cy="492" rx="300" ry="9" fill="#d3cab5"/>
+<g stroke-linecap="round" stroke-linejoin="round" fill="none">
+<!-- bench legs -->
+<path d="M650 372V484M765 372V484M632 486H668M747 486H783" stroke="#4b4a48" stroke-width="10"/>
+<!-- lower leg, under the bench -->
+<path d="M398 372L530 398" stroke="#27435a" stroke-width="42"/>
+<path d="M530 398L648 418" stroke="#c98f68" stroke-width="27"/>
+<path d="M655 408L661 436" stroke="#2b2a29" stroke-width="22"/>
+<!-- supporting arm -->
+<path d="M236 372L236 462" stroke="#c98f68" stroke-width="29"/>
+<path d="M236 470L178 474" stroke="#c98f68" stroke-width="25"/>
+<circle cx="168" cy="474" r="14" fill="#c98f68"/>
+<!-- neck, torso -->
+<path d="M226 360L186 352" stroke="#d9a07a" stroke-width="26"/>
+<path d="M246 340C300 334 350 336 402 340L400 376C350 384 300 388 246 384Z" fill="#ff6b3d" stroke="#ff6b3d" stroke-width="22"/>
+<!-- upper leg, resting on the bench -->
+<path d="M402 354L540 346" stroke="#345a78" stroke-width="46"/>
+<path d="M540 346L668 340" stroke="#d9a07a" stroke-width="29"/>
+<path d="M676 338L686 312" stroke="#3a3938" stroke-width="22"/>
+<!-- top arm, hand on hip -->
+<path d="M250 346L322 296" stroke="#ff8a63" stroke-width="29"/>
+<path d="M322 296L388 338" stroke="#d9a07a" stroke-width="22"/>
+<circle cx="391" cy="340" r="13" fill="#d9a07a"/>
+</g>
+<!-- bench pad -->
+<rect x="626" y="355" width="164" height="22" rx="9" fill="#2f2e2d"/>
+<!-- head -->
+<circle cx="150" cy="346" r="35" fill="#d9a07a"/>
+<path d="M176 322A36 36 0 1 0 128 375C118 352 138 330 176 322Z" fill="#3b2a20"/>
+</svg>

@@ -18,7 +18,7 @@ Work through every lens, citing days and exercises by name:
 
 1. **Goal fit** — does the volume and intensity drive the stated goal for this experience level?
 2. **Split coherence** — does the week hit each muscle group at a productive frequency, with sensible pairings and order?
-3. **Exercise selection** — right movements for the equipment, preferences, and limitations; big lifts first; no redundant or filler exercises. Check unfamiliar names with `search_exercises` and prefer names it returns; anything else needs a generated image before publishing.
+3. **Exercise selection** — right movements for the equipment, preferences, and limitations; big lifts first; no redundant or filler exercises. Check unfamiliar names with `search_exercises` and prefer names it returns; anything else needs a drawing before publishing.
 4. **Progression** — a clear, practical way to add load or reps this week, built on the latest check-in's difficulty, energy, and soreness.
 5. **Execution clarity** — prescriptions, rests, and timing an athlete can follow mid-session; days that fit the target session length.
 

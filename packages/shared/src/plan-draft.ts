@@ -108,7 +108,7 @@ export function estimateDayMinutes(day: PlanDay): number {
  * Cleans whitespace, fixes day labels, and maps exercise names to the catalog's
  * canonical names. Warnings flag days far from the athlete's session length, which
  * still publish. `missingImages` lists exercises without a catalog image; the
- * caller decides whether a generated image covers them.
+ * caller decides whether a drawing covers them.
  */
 export function validatePlanDraft(input: unknown, options: { sessionLengthMinutes?: number } = {}): PlanValidationResult {
   const parsed = planDraftSchema.safeParse(input);

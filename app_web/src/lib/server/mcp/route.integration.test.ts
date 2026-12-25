@@ -12,14 +12,13 @@ const API_KEY = 'integration-test-key';
 const workspace = `mcp-it-${process.pid}`;
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
-const generatedExercise = `Copenhagen Plank ${process.pid}`;
+const drawnExercise = `Copenhagen Plank ${process.pid}`;
 
-/** Stands in for the image hosts and OpenRouter; the database stays real. */
-async function fakeFetch(input: string | URL | Request): Promise<Response> {
-  if (String(input).startsWith('https://openrouter.ai/')) {
-    const url = `data:image/png;base64,${PNG.toString('base64')}`;
-    return Response.json({ choices: [{ message: { images: [{ image_url: { url } }] } }] });
-  }
+const DRAWING =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><circle cx="150" cy="346" r="35" fill="#d9a07a"/></svg>';
+
+/** Stands in for the image hosts; the database stays real. */
+async function fakeFetch(): Promise<Response> {
   return new Response(PNG);
 }
 
@@ -39,7 +38,6 @@ describe.skipIf(!databaseUrl)('trainer MCP endpoint against PostgreSQL', () => {
     process.env.DATABASE_URL = databaseUrl;
     process.env.POSTGRES_SSL = 'disable';
     process.env.TRAINER_MCP_KEY = API_KEY;
-    process.env.OPENROUTER_API_KEY = 'test';
     vi.stubGlobal('fetch', fakeFetch);
 
     const { createWorkspace } = await import('../workspaces');
@@ -47,7 +45,7 @@ describe.skipIf(!databaseUrl)('trainer MCP endpoint against PostgreSQL', () => {
     const { POST } = await import('../../../../app/api/mcp/route');
     closeDatabase = async () => {
       await getPool().query('DELETE FROM workspaces WHERE slug = $1', [workspace]);
-      await getPool().query("DELETE FROM exercise_images WHERE exercise_name = $1 OR data = $2", [generatedExercise, PNG]);
+      await getPool().query("DELETE FROM exercise_images WHERE exercise_name = $1 OR data = $2", [drawnExercise, PNG]);
       await getPool().end();
     };
     await createWorkspace(workspace);
@@ -120,18 +118,17 @@ describe.skipIf(!databaseUrl)('trainer MCP endpoint against PostgreSQL', () => {
     expect(appPlan?.days[0].exercises[0].imageUrl).toMatch(/^\/api\/exercise-images\/catalog-/);
   });
 
-  it('blocks a plan until its missing image is generated and approved, then serves it', async () => {
+  it('blocks a plan until its missing image is drawn and approved, then serves it', async () => {
     const plan = buildSamplePlanDraft();
-    plan.days[0].exercises[0].name = generatedExercise;
+    plan.days[0].exercises[0].name = drawnExercise;
 
     const refused = await callTool('publish_plan', { workspace, plan });
     expect(refused.isError).toBe(true);
-    expect(String(refused.payload.error)).toContain(generatedExercise);
+    expect(String(refused.payload.error)).toContain(drawnExercise);
 
-    const draft = await callTool('generate_exercise_image', {
-      name: generatedExercise,
-      description: 'Side plank with the top leg resting on a bench.',
-    });
+    const unsafe = DRAWING.replace('<circle', '<script/><circle');
+    expect((await callTool('save_exercise_drawing', { name: drawnExercise, svg: unsafe })).isError).toBe(true);
+    const draft = await callTool('save_exercise_drawing', { name: drawnExercise, svg: DRAWING });
     expect((await callTool('publish_plan', { workspace, plan })).isError).toBe(true);
     await callTool('approve_exercise_image', { image_id: draft.payload.image_id });
     expect((await callTool('publish_plan', { workspace, plan })).isError).toBe(false);
@@ -144,8 +141,10 @@ describe.skipIf(!databaseUrl)('trainer MCP endpoint against PostgreSQL', () => {
     for (const { imageUrl } of exercises) {
       const id = String(imageUrl).split('/').pop() ?? '';
       const response = await GET(new Request('http://localhost'), { params: Promise.resolve({ id }) });
-      expect(response.headers.get('content-type')).toBe('image/png');
-      expect(Buffer.from(await response.arrayBuffer())).toEqual(PNG);
+      const isDrawing = id === draft.payload.image_id;
+      expect(response.headers.get('content-type')).toBe(isDrawing ? 'image/svg+xml' : 'image/png');
+      expect(response.headers.get('content-security-policy')).toContain("default-src 'none'");
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(isDrawing ? Buffer.from(DRAWING) : PNG);
     }
   });
 
