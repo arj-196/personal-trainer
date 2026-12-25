@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { describe, expect, it, vi } from 'vitest';
 
 import { callTrainerTool, hasValidApiKey, withApiKey } from './server';
-import { TrainerToolError, type TrainerTool } from './tools';
+import { ImageToolResult, TrainerToolError, type TrainerTool } from './tools';
 
 vi.mock('../logger', () => ({
   createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
@@ -56,6 +56,19 @@ describe('callTrainerTool', () => {
   it('returns tool output as JSON text', async () => {
     const result = await callTrainerTool(buildTool(async () => ({ hello: 'world' })), {});
     expect(result).toEqual({ content: [{ type: 'text', text: JSON.stringify({ hello: 'world' }, null, 2) }] });
+  });
+
+  it('adds the picture to image results unless it is too large to inline', async () => {
+    const call = (size: number) =>
+      callTrainerTool(
+        buildTool(async () => new ImageToolResult({ id: 'ai-1' }, { data: Buffer.alloc(size), contentType: 'image/png' })),
+        {}
+      );
+    expect((await call(3)).content).toEqual([
+      expect.objectContaining({ type: 'text' }),
+      { type: 'image', data: 'AAAA', mimeType: 'image/png' },
+    ]);
+    expect((await call(3 * 1024 * 1024)).content).toHaveLength(1);
   });
 
   it('turns expected and unexpected failures into isError results', async () => {

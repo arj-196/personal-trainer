@@ -22,4 +22,9 @@ How to write a plan draft that `validate_plan` and `publish_plan` accept and tha
 
 ## Exercise names
 
-The app shows an exercise image only when the name matches the exercise catalog. Run `search_exercises` for each movement and use the returned `name` verbatim when it fits. An exercise outside the catalog is fine when it is clearly better for the athlete; `validate_plan` will warn and suggest the closest catalog names.
+Every exercise needs an image, or `publish_plan` refuses the plan.
+
+- Run `search_exercises` for each movement and use the returned `name` verbatim when it is the same movement.
+- After `validate_plan`, read `catalog_images`: each `shows` and `summary` must describe the movement you mean. A name can match the wrong exercise (e.g. a shoulder rotation used for hip work); pick another name when it does.
+- For each entry in `missing_images`, use one of `closest_names` if it is the same movement. Swap the exercise only if the replacement suits the athlete as well.
+- Otherwise call `generate_exercise_image`, describing the working position precisely. Check the picture for wrong joints, grip, or equipment and regenerate if needed. Show the athlete the `preview_url` and call `approve_exercise_image` only on their explicit OK. Do this after the review loop, so you don't draw exercises the reviewers remove.

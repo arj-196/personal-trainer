@@ -30,6 +30,13 @@ instead requires `Authorization: Bearer <TRAINER_MCP_KEY>`. Tools live in
 `src/lib/server/mcp/tools.ts`; plan validation and the exercise catalog come
 from `@personal-trainer/shared`.
 
+## Exercise images
+
+`/api/exercise-images/<id>` serves images from the `exercise_images` table. A
+catalog image is copied there the first time it is needed; generated images are
+drawn by an OpenRouter model and used once approved. Code:
+`src/lib/server/exercise-images.ts`; why: [ADR 0005](../docs/adr/0005-exercise-images-required.md).
+
 ## Environment
 
 Required:
@@ -40,6 +47,13 @@ APP_USERNAME=coach
 APP_PASSWORD=secret
 APP_SESSION_SECRET=change-me
 TRAINER_MCP_KEY=dev-mcp-key
+```
+
+Optional, for generating exercise images:
+
+```bash
+OPENROUTER_API_KEY=<openrouter-key>
+EXERCISE_IMAGE_MODEL=google/gemini-3.1-flash-image-preview   # default
 ```
 
 The recipe module also needs `OPENAI_API_KEY`; it is unmaintained (see ADR 0002).
@@ -85,6 +99,6 @@ TRAINER_MCP_KEY=<long-random-secret>
 
 ## Notes
 
-- The web app makes no LLM calls for training; plans are created in Claude and
-  published through the MCP endpoint.
+- Plans are created in Claude and published through the MCP endpoint. The web
+  app's only LLM call for training is generating exercise images.
 - Vercel Blob is no longer used for trainer or recipe persistence.

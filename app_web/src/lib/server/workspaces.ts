@@ -2,6 +2,7 @@ import { normalizeWorkoutPlan, type UserProfileSummary, type WorkoutPlan } from 
 
 import { toIsoDate } from './dates';
 import { query, queryOne } from './db';
+import { withExerciseImages } from './exercise-images';
 import { createLogger } from './logger';
 
 const logger = createLogger('app_web.server.workspaces');
@@ -81,7 +82,7 @@ export async function readWorkoutPlan(workspace: string): Promise<WorkoutPlan | 
   if (!row) {
     return null;
   }
-  return normalizeWorkoutPlan(row.rendered_plan);
+  return withExerciseImages(normalizeWorkoutPlan(row.rendered_plan));
 }
 
 export async function readUserProfileSummary(workspace: string): Promise<UserProfileSummary | null> {

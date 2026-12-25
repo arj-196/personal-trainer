@@ -4,7 +4,7 @@ import type { SqlClient } from './migrations.ts';
 const logger = createLogger('db.sync');
 
 /** Trainer tables copied between databases, parents first. */
-export const TRAINER_SYNC_TABLES = ['workspaces', 'athlete_profiles', 'check_ins', 'workout_plans'] as const;
+export const TRAINER_SYNC_TABLES = ['workspaces', 'athlete_profiles', 'check_ins', 'workout_plans', 'exercise_images'] as const;
 
 type Row = Record<string, unknown>;
 
@@ -12,9 +12,9 @@ function quoteIdentifier(name: string): string {
   return `"${name.replace(/"/g, '""')}"`;
 }
 
-/** JSONB values come back from pg as objects or arrays; send them back as JSON text. */
+/** JSONB values come back from pg as objects or arrays; send them back as JSON text. BYTEA buffers pass through. */
 export function adaptValue(value: unknown): unknown {
-  if (value !== null && typeof value === 'object' && !(value instanceof Date)) {
+  if (value !== null && typeof value === 'object' && !(value instanceof Date) && !Buffer.isBuffer(value)) {
     return JSON.stringify(value);
   }
   return value;

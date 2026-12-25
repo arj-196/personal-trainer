@@ -27,10 +27,10 @@ describe('readMigrations', () => {
     await expect(readMigrations(directory)).rejects.toThrow('No SQL migrations found');
   });
 
-  it('ships the repository migrations, ending with the jobs table drop', async () => {
+  it('ships the repository migrations, ending with the exercise images table', async () => {
     const filenames = (await readMigrations(MIGRATIONS_DIR)).map((migration) => migration.filename);
     expect(filenames[0]).toBe('0001_init.sql');
-    expect(filenames.at(-1)).toBe('0003_drop_workout_plan_generation_jobs.sql');
+    expect(filenames.at(-1)).toBe('0004_exercise_images.sql');
   });
 });
 

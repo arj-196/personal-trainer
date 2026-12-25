@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PlanVersionRecord } from '../plans';
 import type { AthleteProfileRecord, CheckInRecord } from '../workspaces';
-import { createTrainerTools, TrainerToolError, type TrainerData, type TrainerTool } from './tools';
+import { createTrainerTools, ImageToolResult, TrainerToolError, type TrainerData, type TrainerTool } from './tools';
 
 vi.mock('../logger', () => ({
   createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
@@ -71,6 +71,15 @@ function createFakeData(profile: AthleteProfileRecord | null = buildProfile()) {
       version === undefined ? plans.find((plan) => plan.isCurrent) ?? null : plans.find((plan) => plan.version === version) ?? null
     ),
     publishPlan: vi.fn(async () => ({ id: 'plan-3', version: 3, generatedOn: '2026-11-08' })),
+    listGeneratedImages: vi.fn(async (): Promise<Array<{ id: string; name: string }>> => []),
+    findUnavailableCatalogImages: vi.fn(async (): Promise<string[]> => []),
+    draftExerciseImage: vi.fn(async (name: string) => ({
+      id: 'ai-1',
+      name,
+      contentType: 'image/png',
+      data: Buffer.from('png'),
+    })),
+    approveExerciseImage: vi.fn(async (id: string) => (id === 'ai-1' ? { id, name: 'Copenhagen Plank' } : null)),
     newId: vi.fn(() => 'new-id'),
   } satisfies TrainerData;
   return data;
@@ -90,7 +99,7 @@ async function run(data: TrainerData, name: string, args: Record<string, unknown
 }
 
 describe('createTrainerTools', () => {
-  it('exposes the eleven trainer tools with read-only hints on reads', () => {
+  it('exposes the thirteen trainer tools with read-only hints on reads', () => {
     const tools = createTrainerTools(createFakeData());
     expect(tools.map((tool) => tool.name)).toEqual([
       'list_workspaces',
@@ -102,6 +111,8 @@ describe('createTrainerTools', () => {
       'list_plans',
       'get_plan',
       'search_exercises',
+      'generate_exercise_image',
+      'approve_exercise_image',
       'validate_plan',
       'publish_plan',
     ]);
@@ -219,7 +230,52 @@ describe('search_exercises', () => {
   });
 });
 
+describe('exercise image tools', () => {
+  const description = 'Side plank with the top leg resting on a bench.';
+
+  it('drafts an image with a preview link and the picture itself', async () => {
+    const data = createFakeData();
+    const result = await run(data, 'generate_exercise_image', { name: ' Copenhagen Plank ', description });
+    expect(data.draftExerciseImage).toHaveBeenCalledWith('Copenhagen Plank', description);
+    expect(result).toBeInstanceOf(ImageToolResult);
+    expect((result as ImageToolResult).payload).toMatchObject({
+      image_id: 'ai-1',
+      status: 'draft',
+      preview_url: expect.stringMatching(/^http.*\/api\/exercise-images\/ai-1$/),
+    });
+    expect(data.approveExerciseImage).not.toHaveBeenCalled();
+  });
+
+  it('approves a draft and rejects unknown ids', async () => {
+    expect(await run(createFakeData(), 'approve_exercise_image', { image_id: 'ai-1' })).toMatchObject({ status: 'approved' });
+    await expect(run(createFakeData(), 'approve_exercise_image', { image_id: 'nope' })).rejects.toThrow(TrainerToolError);
+  });
+
+  it('lists approved generated images in search results', async () => {
+    const data = createFakeData();
+    data.listGeneratedImages.mockResolvedValueOnce([{ id: 'ai-1', name: 'Copenhagen Plank' }]);
+    const result = await run(data, 'search_exercises', { query: 'copenhagen planks' });
+    expect(result).toMatchObject({ results: [{ name: 'Copenhagen Plank', generated: true }, expect.anything()] });
+  });
+});
+
 describe('validate_plan', () => {
+  it('reports missing images and the catalog entry each exercise shows', async () => {
+    const draft = buildSamplePlanDraft();
+    draft.days[0].exercises[0].name = 'Copenhagen Plank';
+    draft.days[0].exercises[1].name = 'Bulgarian Split Squat';
+    const result = await run(createFakeData(), 'validate_plan', { plan: draft });
+    expect(result).toMatchObject({
+      valid: true,
+      publishable: false,
+      missing_images: [{ exercise: 'Copenhagen Plank' }],
+      catalog_images: [
+        { exercise: 'Bulgarian Split Squat', shows: 'Bulgarian split squats left' },
+        { exercise: 'Alternating bicep curls' },
+      ],
+    });
+  });
+
   it('returns the normalized plan, day minutes, and session-length warnings for the athlete', async () => {
     const draft = buildSamplePlanDraft();
     draft.days[0].exercises[0].name = 'barbell squat';
@@ -245,6 +301,40 @@ describe('validate_plan', () => {
 });
 
 describe('publish_plan', () => {
+  function draftWith(name: string) {
+    const draft = buildSamplePlanDraft();
+    draft.days[0].exercises[0].name = name;
+    return draft;
+  }
+
+  it('refuses a plan with an exercise that has no image', async () => {
+    const data = createFakeData();
+    await expect(
+      run(data, 'publish_plan', { workspace: 'arjun', plan: draftWith('Copenhagen Plank') })
+    ).rejects.toThrow("Nothing was published; these exercises have no usable image:\n- 'Copenhagen Plank'");
+    expect(data.publishPlan).not.toHaveBeenCalled();
+  });
+
+  it('refuses a plan whose catalog image cannot be fetched', async () => {
+    const data = createFakeData();
+    data.findUnavailableCatalogImages.mockResolvedValueOnce(['Ab wheel']);
+    await expect(run(data, 'publish_plan', { workspace: 'arjun', plan: buildSamplePlanDraft() })).rejects.toThrow(
+      "- 'Ab wheel'"
+    );
+    expect(data.publishPlan).not.toHaveBeenCalled();
+  });
+
+  it('accepts an approved generated image, also in place of a catalog one', async () => {
+    const data = createFakeData();
+    data.listGeneratedImages.mockResolvedValueOnce([
+      { id: 'ai-1', name: 'Copenhagen Plank' },
+      { id: 'ai-2', name: 'Ab wheel' },
+    ]);
+    await run(data, 'publish_plan', { workspace: 'arjun', plan: draftWith('Copenhagen Plank') });
+    expect(data.findUnavailableCatalogImages).toHaveBeenCalledWith(['Alternating bicep curls']);
+    expect(data.publishPlan).toHaveBeenCalled();
+  });
+
   it('publishes the normalized plan with the athlete context and reports the version', async () => {
     const data = createFakeData();
 

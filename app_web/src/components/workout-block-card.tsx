@@ -1,4 +1,6 @@
-import { googleImagesSearchUrl, type WorkoutBlock } from '@/lib/workout-helpers';
+import { useState } from 'react';
+
+import { googleImagesSearchUrl, isGeneratedImageUrl, type WorkoutBlock } from '@/lib/workout-helpers';
 import { cx } from '@/components/ui';
 
 export type BlockCardState = 'done' | 'current' | 'pending';
@@ -43,6 +45,9 @@ export function WorkoutBlockCard({
   onSelect,
   onToggleZoom,
 }: WorkoutBlockCardProps) {
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const imageUrl = block.imageUrl !== failedImageUrl ? block.imageUrl : null;
+
   if (state === 'done') {
     return (
       <button
@@ -114,7 +119,7 @@ export function WorkoutBlockCard({
         />
       </div>
       <h3 className="m-0 px-1 font-display text-[24px] font-extrabold leading-[1.05]">{block.name}</h3>
-      {block.imageUrl ? (
+      {imageUrl ? (
         <>
           <button
             type="button"
@@ -124,10 +129,21 @@ export function WorkoutBlockCard({
               isZoomed ? 'h-[370px]' : 'h-[214px]',
             )}
           >
-            <img src={block.imageUrl} alt={block.name} className="h-full w-full object-contain" />
+            <img
+              src={imageUrl}
+              alt={block.name}
+              onError={() => setFailedImageUrl(imageUrl)}
+              className="h-full w-full object-contain"
+            />
           </button>
-          <div className="-mt-0.5 text-center text-[10px] text-fnt">tap image to enlarge</div>
+          <div className="-mt-0.5 text-center text-[10px] text-fnt">
+            {isGeneratedImageUrl(imageUrl) ? 'AI-generated · ' : ''}tap image to enlarge
+          </div>
         </>
+      ) : block.kind === 'exercise' ? (
+        <div className="flex h-[120px] w-full items-center justify-center rounded-[11px] bg-card text-[12px] text-fnt">
+          No image available
+        </div>
       ) : null}
       <div className="flex items-baseline justify-between gap-2 px-1">
         <div className="text-[15px] font-bold leading-snug text-acc">{block.prescription}</div>
@@ -149,7 +165,7 @@ export function WorkoutBlockCard({
           ))}
         </div>
       ) : null}
-      {block.kind === 'exercise' && !block.imageUrl && block.searchName ? (
+      {block.kind === 'exercise' && !imageUrl && block.searchName ? (
         <a
           href={googleImagesSearchUrl(block.searchName)}
           target="_blank"

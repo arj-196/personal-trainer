@@ -1,4 +1,7 @@
+import aliasesJson from './exercise-aliases.json';
 import catalogJson from './exercise-catalog.json';
+import freeCatalogJson from './free-exercise-catalog.json';
+import { exerciseImagePath } from './workout';
 
 export type ExerciseReference = {
   slug: string;
@@ -33,17 +36,29 @@ type RawCatalogEntry = {
   license?: string;
 };
 
-const CATALOG: ExerciseReference[] = (catalogJson as RawCatalogEntry[]).map((entry) => ({
-  slug: entry.slug,
-  name: entry.name,
-  aliases: entry.aliases,
-  summary: entry.summary,
-  setup: entry.setup,
-  cues: entry.cues,
-  imageUrl: entry.image_url ?? '',
-  sourceUrl: entry.source_url,
-  license: entry.license ?? '',
-}));
+function toReference(entry: RawCatalogEntry): ExerciseReference {
+  return {
+    slug: entry.slug,
+    name: entry.name,
+    aliases: entry.aliases,
+    summary: entry.summary,
+    setup: entry.setup,
+    cues: entry.cues,
+    imageUrl: entry.image_url ?? '',
+    sourceUrl: entry.source_url,
+    license: entry.license ?? '',
+  };
+}
+
+/** The wger catalog first, then the free-exercise-db entries it does not already name. */
+const CATALOG: ExerciseReference[] = (() => {
+  const primary = (catalogJson as RawCatalogEntry[]).map(toReference);
+  const known = new Set(primary.flatMap((entry) => [entry.name, ...entry.aliases].map(exerciseNameKey)));
+  const secondary = (freeCatalogJson as RawCatalogEntry[])
+    .map(toReference)
+    .filter((entry) => !known.has(exerciseNameKey(entry.name)));
+  return [...primary, ...secondary];
+})();
 
 const REFERENCE_BY_ALIAS: Map<string, ExerciseReference> = (() => {
   const mapping = new Map<string, ExerciseReference>();
@@ -55,10 +70,43 @@ const REFERENCE_BY_ALIAS: Map<string, ExerciseReference> = (() => {
   return mapping;
 })();
 
+/** Second-chance lookup: names that differ only in punctuation or plurals, then curated aliases. */
+const REFERENCE_BY_KEY: Map<string, ExerciseReference> = (() => {
+  const mapping = new Map<string, ExerciseReference>();
+  const add = (name: string, reference: ExerciseReference) => {
+    const key = exerciseNameKey(name);
+    if (!mapping.has(key)) {
+      mapping.set(key, reference);
+    }
+  };
+  for (const reference of CATALOG) {
+    [reference.name, ...reference.aliases].forEach((name) => add(name, reference));
+  }
+  for (const [alias, target] of Object.entries(aliasesJson)) {
+    const reference = REFERENCE_BY_ALIAS.get(normalizeExerciseName(target));
+    if (reference) {
+      add(alias, reference);
+    }
+  }
+  return mapping;
+})();
+
+const REFERENCE_BY_SLUG = new Map(CATALOG.map((reference) => [reference.slug, reference]));
+
+export const CATALOG_IMAGE_PREFIX = 'catalog-';
+
 const MIN_SEARCH_SCORE = 0.35;
 
 export function normalizeExerciseName(value: string): string {
   return value.trim().toLowerCase().replace(/_/g, ' ').split(/\s+/).filter(Boolean).join(' ');
+}
+
+/** Key that ignores case, punctuation, and plurals: "Pull-Ups" and "pull up" share one. */
+export function exerciseNameKey(value: string): string {
+  return normalizeForSearch(value.replace(/['’]/g, ''))
+    .split(' ')
+    .map((token) => (token.length > 2 && token.endsWith('s') && !token.endsWith('ss') ? token.slice(0, -1) : token))
+    .join(' ');
 }
 
 function normalizeForSearch(value: string): string {
@@ -125,8 +173,23 @@ function searchScore(query: string, alias: string): number {
 }
 
 /** Exact (case- and whitespace-insensitive) lookup by catalog name or alias. */
-export function getExerciseReference(name: string): ExerciseReference | null {
+export function getExactExerciseReference(name: string): ExerciseReference | null {
   return REFERENCE_BY_ALIAS.get(normalizeExerciseName(name)) ?? null;
+}
+
+/** Lookup by name, ignoring punctuation and plurals, with curated aliases for common names. */
+export function getExerciseReference(name: string): ExerciseReference | null {
+  return getExactExerciseReference(name) ?? REFERENCE_BY_KEY.get(exerciseNameKey(name)) ?? null;
+}
+
+export function getExerciseReferenceBySlug(slug: string): ExerciseReference | null {
+  return REFERENCE_BY_SLUG.get(slug) ?? null;
+}
+
+/** App path of the exercise's catalog image, or null when the catalog has none. */
+export function catalogImagePath(name: string): string | null {
+  const reference = getExerciseReference(name);
+  return reference?.imageUrl ? exerciseImagePath(`${CATALOG_IMAGE_PREFIX}${reference.slug}`) : null;
 }
 
 export function allExerciseReferences(): readonly ExerciseReference[] {
@@ -135,8 +198,9 @@ export function allExerciseReferences(): readonly ExerciseReference[] {
 
 /** Rank catalog exercises against a free-text query, best match first. */
 export function searchExercises(query: string, limit = 10): ExerciseSearchResult[] {
+  const direct = getExerciseReference(query);
   const scored = CATALOG.map((reference) => {
-    const score = Math.max(...[reference.name, ...reference.aliases].map((alias) => searchScore(query, alias)));
+    const score = reference === direct ? 1 : Math.max(...[reference.name, ...reference.aliases].map((alias) => searchScore(query, alias)));
     return { reference, score };
   })
     .filter((entry) => entry.score >= MIN_SEARCH_SCORE)

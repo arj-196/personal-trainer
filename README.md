@@ -16,6 +16,7 @@ Docs:
 
 - [`docs/claude-coach.md`](./docs/claude-coach.md): coaching workflows and Claude setup
 - [`app_web/README.md`](./app_web/README.md)
+- [`packages/shared/README.md`](./packages/shared/README.md)
 - [`packages/db/README.md`](./packages/db/README.md)
 
 ## Local Setup

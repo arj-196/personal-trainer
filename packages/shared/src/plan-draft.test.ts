@@ -6,7 +6,7 @@ import { buildSamplePlanDraft } from './testing';
 describe('validatePlanDraft', () => {
   it('accepts a valid draft without warnings', () => {
     const result = validatePlanDraft(buildSamplePlanDraft());
-    expect(result).toEqual({ ok: true, plan: buildSamplePlanDraft(), warnings: [] });
+    expect(result).toEqual({ ok: true, plan: buildSamplePlanDraft(), warnings: [], missingImages: [] });
   });
 
   it('reports every schema problem with its path', () => {
@@ -67,19 +67,31 @@ describe('validatePlanDraft', () => {
     expect(result.ok && result.plan.coach_notes_focus).toEqual([]);
   });
 
-  it('warns about exercises without a catalog image and suggests close names', () => {
+  it('lists each exercise without a catalog image once, with close names', () => {
     const draft = buildSamplePlanDraft();
     draft.days[0].exercises[0].name = 'Barbel Squatt';
+    draft.days[1].exercises[0].name = 'Barbel Squatt';
 
     const result = validatePlanDraft(draft);
 
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.plan.days[0].exercises[0].name).toBe('Barbel Squatt');
-      expect(result.warnings).toHaveLength(1);
-      expect(result.warnings[0]).toContain("days[0].exercises[0] 'Barbel Squatt'");
-      expect(result.warnings[0]).toContain('Barbell Squat');
+      expect(result.warnings).toEqual([]);
+      expect(result.missingImages).toEqual([
+        { exercise: 'Barbel Squatt', suggestions: expect.arrayContaining(['Barbell Squat']) },
+      ]);
     }
+  });
+
+  it('keeps the written name when an alias supplies the image', () => {
+    const draft = buildSamplePlanDraft();
+    draft.days[0].exercises[0].name = 'Bulgarian Split Squat';
+
+    const result = validatePlanDraft(draft);
+
+    expect(result.ok && result.missingImages).toEqual([]);
+    expect(result.ok && result.plan.days[0].exercises[0].name).toBe('Bulgarian Split Squat');
   });
 
   it('warns when a day is far from the target session length', () => {
@@ -122,7 +134,7 @@ describe('buildRenderedPlan', () => {
     expect(rendered.meta).toContainEqual({ label: 'Weekly training days', value: '2' });
     const days = rendered.days as Array<{ heading: string; exercises: Array<{ imageUrl: string | null }> }>;
     expect(days[0].heading).toBe('Day 1: Lower body');
-    expect(days[0].exercises[0].imageUrl).toMatch(/^https:\/\//);
+    expect(days[0].exercises[0].imageUrl).toMatch(/^\/api\/exercise-images\/catalog-/);
     expect(days[1].exercises[0].imageUrl).toBeNull();
   });
 });

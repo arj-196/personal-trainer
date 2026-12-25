@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { getExerciseReference, suggestExerciseNames } from './exercise-library';
+import { catalogImagePath, getExactExerciseReference, suggestExerciseNames } from './exercise-library';
 
 const nonBlank = (description: string) => z.string().regex(/\S/, 'must contain text').describe(description);
 const positiveSeconds = (description: string) => z.number().int().positive().describe(description);
@@ -8,7 +8,7 @@ const positiveSeconds = (description: string) => z.number().int().positive().des
 export const planExerciseSchema = z
   .object({
     name: nonBlank(
-      'Exercise name. Use the exact name returned by search_exercises when one fits so the app can show its image.'
+      'Exercise name. Use the exact name returned by search_exercises when one fits; every published exercise needs an image.'
     ),
     prescription: nonBlank("Compact prescription, e.g. '4 sets x 6-8 reps @ RPE 7'."),
     notes: nonBlank('Short coaching note for this exercise.'),
@@ -64,8 +64,11 @@ export type PlanAthleteContext = {
   sessionLengthMinutes: number;
 };
 
+/** An exercise the catalog has no image for, with the closest names that have one. */
+export type MissingImage = { exercise: string; suggestions: string[] };
+
 export type PlanValidationResult =
-  | { ok: true; plan: WorkoutPlanDraft; warnings: string[] }
+  | { ok: true; plan: WorkoutPlanDraft; warnings: string[]; missingImages: MissingImage[] }
   | { ok: false; errors: string[] };
 
 const SESSION_LENGTH_UPPER_TOLERANCE = 1.2;
@@ -103,8 +106,9 @@ export function estimateDayMinutes(day: PlanDay): number {
  * Validate a Workout Plan draft and normalize it for publishing.
  *
  * Cleans whitespace, fixes day labels, and maps exercise names to the catalog's
- * canonical names. Warnings flag things that will still publish but may be wrong:
- * exercises without an image, and days far from the athlete's session length.
+ * canonical names. Warnings flag days far from the athlete's session length, which
+ * still publish. `missingImages` lists exercises without a catalog image; the
+ * caller decides whether a generated image covers them.
  */
 export function validatePlanDraft(input: unknown, options: { sessionLengthMinutes?: number } = {}): PlanValidationResult {
   const parsed = planDraftSchema.safeParse(input);
@@ -120,21 +124,18 @@ export function validatePlanDraft(input: unknown, options: { sessionLengthMinute
 
   const warnings: string[] = [];
   const draft = parsed.data;
+  const missingImages = new Map<string, MissingImage>();
   const days = draft.days.map((day, dayIndex) => {
     const label = cleanText(day.day_label);
-    const exercises = day.exercises.map((exercise, exerciseIndex) => {
-      const name = cleanText(exercise.name);
-      const reference = getExerciseReference(name);
-      if (!reference) {
-        const suggestions = suggestExerciseNames(name);
-        const hint = suggestions.length > 0 ? ` Closest catalog names: ${suggestions.join(', ')}.` : '';
-        warnings.push(
-          `days[${dayIndex}].exercises[${exerciseIndex}] '${name}' is not in the exercise catalog, so the app will show no image.${hint}`
-        );
+    const exercises = day.exercises.map((exercise) => {
+      const cleaned = cleanText(exercise.name);
+      const name = getExactExerciseReference(cleaned)?.name ?? cleaned;
+      if (!catalogImagePath(name)) {
+        missingImages.set(name, { exercise: name, suggestions: suggestExerciseNames(name) });
       }
       return {
         ...exercise,
-        name: reference ? reference.name : name,
+        name,
         prescription: cleanText(exercise.prescription),
         notes: cleanText(exercise.notes),
       };
@@ -163,6 +164,7 @@ export function validatePlanDraft(input: unknown, options: { sessionLengthMinute
   return {
     ok: true,
     warnings,
+    missingImages: [...missingImages.values()],
     plan: {
       summary: cleanText(draft.summary),
       progression_note: cleanText(draft.progression_note),
@@ -200,7 +202,7 @@ export function buildRenderedPlan(plan: StoredWorkoutPlan, athlete: PlanAthleteC
         activeSeconds: exercise.active_seconds,
         restBetweenSetsSeconds: exercise.rest_between_sets_seconds,
         restBetweenExercisesSeconds: exercise.rest_between_exercises_seconds,
-        imageUrl: getExerciseReference(exercise.name)?.imageUrl || null,
+        imageUrl: catalogImagePath(exercise.name),
       })),
       finisher: day.finisher,
       finisherActiveSeconds: day.finisher_active_seconds,

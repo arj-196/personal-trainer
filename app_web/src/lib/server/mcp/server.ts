@@ -3,15 +3,21 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { createMcpHandler } from 'mcp-handler';
 
+import {
+  approveExerciseImage,
+  draftExerciseImage,
+  findUnavailableCatalogImages,
+  listGeneratedImages,
+} from '../exercise-images';
 import { createLogger } from '../logger';
 import { listPlanVersions, publishPlan, readPlanVersion } from '../plans';
 import { listCheckIns, listWorkspaces, readAthleteProfile, saveAthleteProfile, upsertCheckIn } from '../workspaces';
-import { createTrainerTools, TrainerToolError, type TrainerData, type TrainerTool } from './tools';
+import { createTrainerTools, ImageToolResult, TrainerToolError, type TrainerData, type TrainerTool } from './tools';
 
 const logger = createLogger('app_web.mcp.server');
 
 export const TRAINER_MCP_INSTRUCTIONS = `Personal Trainer data for coaching sessions. Each Workspace is one athlete with an Athlete Profile, dated Check-ins, and numbered Workout Plan versions; the phone app shows the current plan and runs workouts from it.
-Read the profile, recent check-ins, and current plan before coaching. Run validate_plan on every draft, and call publish_plan only after the athlete approves that exact plan.`;
+Read the profile, recent check-ins, and current plan before coaching. Run validate_plan on every draft, and call publish_plan only after the athlete approves that exact plan. Every exercise needs an image before a plan can be published.`;
 
 const postgresTrainerData: TrainerData = {
   listWorkspaces,
@@ -22,6 +28,10 @@ const postgresTrainerData: TrainerData = {
   listPlanVersions,
   readPlanVersion,
   publishPlan,
+  listGeneratedImages,
+  findUnavailableCatalogImages,
+  draftExerciseImage,
+  approveExerciseImage,
   newId: randomUUID,
 };
 
@@ -32,12 +42,32 @@ function textResult(payload: unknown, isError = false) {
   };
 }
 
+/** Inline images above this size would push the JSON response past Vercel's 4.5 MB limit. */
+const MAX_INLINE_IMAGE_BYTES = 2.5 * 1024 * 1024;
+
+function toolResult(result: unknown) {
+  if (!(result instanceof ImageToolResult)) {
+    return textResult(result);
+  }
+  const { payload, image } = result;
+  const text = textResult(payload);
+  if (image.data.length > MAX_INLINE_IMAGE_BYTES) {
+    return text;
+  }
+  return {
+    content: [
+      ...text.content,
+      { type: 'image' as const, data: image.data.toString('base64'), mimeType: image.contentType },
+    ],
+  };
+}
+
 /** Run a tool and turn its outcome into an MCP tool result; failures become isError results. */
 export async function callTrainerTool(tool: TrainerTool, args: unknown) {
   try {
     const result = await tool.run(args as never);
     logger.info('Tool call succeeded', { tool: tool.name });
-    return textResult(result);
+    return toolResult(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof TrainerToolError) {

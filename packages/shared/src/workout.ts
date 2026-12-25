@@ -99,6 +99,22 @@ export function toggleWorkoutBlock(completedIds: string[], blockId: string): str
   return Array.from(completedSet);
 }
 
+const EXERCISE_IMAGE_ROUTE = '/api/exercise-images/';
+/** Id prefix of AI-generated exercise images, so the app can label them. */
+export const GENERATED_IMAGE_PREFIX = 'ai-';
+
+export function exerciseImagePath(imageId: string): string {
+  return `${EXERCISE_IMAGE_ROUTE}${encodeURIComponent(imageId)}`;
+}
+
+export function isGeneratedImageUrl(url: string): boolean {
+  return url.startsWith(`${EXERCISE_IMAGE_ROUTE}${GENERATED_IMAGE_PREFIX}`);
+}
+
+function isAllowedImageUrl(value: unknown): value is string {
+  return typeof value === 'string' && (/^https?:\/\//.test(value) || value.startsWith(EXERCISE_IMAGE_ROUTE));
+}
+
 export function normalizeWorkoutPlan(payload: Record<string, unknown>): WorkoutPlan {
   const days = Array.isArray(payload.days) ? payload.days : [];
   return {
@@ -121,10 +137,7 @@ export function normalizeWorkoutPlan(payload: Record<string, unknown>): WorkoutP
                 (exercise as { restBetweenExercisesSeconds?: unknown }).restBetweenExercisesSeconds,
                 120
               ),
-              imageUrl:
-                typeof exercise.imageUrl === 'string' && /^https?:\/\//.test(exercise.imageUrl)
-                  ? exercise.imageUrl
-                  : null,
+              imageUrl: isAllowedImageUrl(exercise.imageUrl) ? exercise.imageUrl : null,
             }))
           : [],
         finisherActiveSeconds: normalizePositiveInt(

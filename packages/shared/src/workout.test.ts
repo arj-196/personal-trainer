@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   advanceTimerPhase,
   buildWorkoutDayBlocks,
+  exerciseImagePath,
   googleImagesSearchUrl,
+  isGeneratedImageUrl,
   normalizeCompletedWorkoutIds,
   normalizeWorkoutPlan,
   toggleWorkoutBlock,
@@ -159,5 +161,15 @@ describe('advanceTimerPhase', () => {
     expect(googleImagesSearchUrl('Incline Dumbbell Press')).toBe(
       'https://www.google.com/search?tbm=isch&q=Incline%20Dumbbell%20Press'
     );
+  });
+});
+
+describe('exercise image URLs', () => {
+  it('keeps app-hosted images and recognises generated ones', () => {
+    const path = exerciseImagePath('ai-1');
+    const plan = normalizeWorkoutPlan({ days: [{ heading: 'Day 1', exercises: [{ name: 'Squat', imageUrl: path }] }] });
+    expect(plan.days[0].exercises[0].imageUrl).toBe('/api/exercise-images/ai-1');
+    expect(isGeneratedImageUrl(path)).toBe(true);
+    expect(isGeneratedImageUrl(exerciseImagePath('catalog-squat'))).toBe(false);
   });
 });

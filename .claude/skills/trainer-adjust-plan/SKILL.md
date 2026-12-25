@@ -15,7 +15,7 @@ Restate the change in one line, naming the days and exercises it touches. Ask on
 
 ## 3. Edit and validate
 
-Start from the current plan JSON and change only what the request needs, following [plan-rules.md](../trainer-new-plan/plan-rules.md). Run `validate_plan` with the workspace and fix every error.
+Start from the current plan JSON and change only what the request needs, following [plan-rules.md](../trainer-new-plan/plan-rules.md). Run `validate_plan` with the workspace, fix every error, and resolve every missing image.
 
 ## 4. Review by size
 

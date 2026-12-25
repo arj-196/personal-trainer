@@ -1,6 +1,7 @@
 export {
   buildWorkoutDayBlocks,
   googleImagesSearchUrl,
+  isGeneratedImageUrl,
 } from '@personal-trainer/shared/workout';
 export type {
   WorkoutBlock,

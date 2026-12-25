@@ -30,7 +30,7 @@ Production migrations are manual: run them before deploying code that needs them
 ## Sync
 
 Replace one database's trainer tables (`workspaces`, `athlete_profiles`,
-`check_ins`, `workout_plans`) with the other's, in one transaction:
+`check_ins`, `workout_plans`, `exercise_images`) with the other's, in one transaction. Both databases must be on the latest migration:
 
 ```bash
 npm run cli -w @personal-trainer/db -- sync pull-prod    # production → local

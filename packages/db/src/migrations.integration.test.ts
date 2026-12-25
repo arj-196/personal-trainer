@@ -33,7 +33,7 @@ describe.skipIf(!databaseUrl)('runMigrations against PostgreSQL', () => {
       [schema]
     );
     const tables = rows.map((row) => row.table_name);
-    expect(tables).toEqual(expect.arrayContaining(['workspaces', 'workout_plans', 'schema_migrations']));
+    expect(tables).toEqual(expect.arrayContaining(['workspaces', 'workout_plans', 'exercise_images', 'schema_migrations']));
     expect(tables).not.toContain('workout_plan_generation_jobs');
   });
 });
