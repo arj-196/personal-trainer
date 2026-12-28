@@ -11,6 +11,7 @@ Plan validation, the exercise catalog, and workout types used by the web app.
   npm run import-catalog -w @personal-trainer/shared -- --ref <commit-sha>
   ```
 
+- `src/exercise-image-replacements.json`: working photos for wger entries whose own is dead or over the 4 MB limit; `null` drops the entry.
 - `src/exercise-aliases.json`: common names mapped to the catalog entry that shows the same movement.
 
 ## Tests

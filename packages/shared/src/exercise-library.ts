@@ -1,5 +1,6 @@
 import aliasesJson from './exercise-aliases.json';
 import catalogJson from './exercise-catalog.json';
+import imageReplacementsJson from './exercise-image-replacements.json';
 import freeCatalogJson from './free-exercise-catalog.json';
 import { exerciseImagePath } from './workout';
 
@@ -50,9 +51,15 @@ function toReference(entry: RawCatalogEntry): ExerciseReference {
   };
 }
 
+/** Working images for wger entries whose own is dead or too large to serve; null drops the entry. */
+const IMAGE_REPLACEMENTS: Record<string, string | null> = imageReplacementsJson;
+
 /** The wger catalog first, then the free-exercise-db entries it does not already name. */
 const CATALOG: ExerciseReference[] = (() => {
-  const primary = (catalogJson as RawCatalogEntry[]).map(toReference);
+  const primary = (catalogJson as RawCatalogEntry[])
+    .map(toReference)
+    .map((entry) => (entry.slug in IMAGE_REPLACEMENTS ? { ...entry, imageUrl: IMAGE_REPLACEMENTS[entry.slug] ?? '' } : entry))
+    .filter((entry) => entry.imageUrl);
   const known = new Set(primary.flatMap((entry) => [entry.name, ...entry.aliases].map(exerciseNameKey)));
   const secondary = (freeCatalogJson as RawCatalogEntry[])
     .map(toReference)

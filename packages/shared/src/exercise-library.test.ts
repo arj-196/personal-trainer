@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import aliases from './exercise-aliases.json';
+import replacements from './exercise-image-replacements.json';
 import {
   allExerciseReferences,
   catalogImagePath,
@@ -19,6 +20,19 @@ describe('exercise catalog', () => {
     const references = allExerciseReferences();
     expect(references.length).toBeGreaterThan(1000);
     expect(references.every((reference) => reference.imageUrl.startsWith('https://'))).toBe(true);
+  });
+});
+
+describe('image replacements', () => {
+  it('serves the replacement, or drops the entry when there is none', () => {
+    for (const [slug, imageUrl] of Object.entries(replacements)) {
+      expect(getExerciseReferenceBySlug(slug)?.imageUrl ?? null).toBe(imageUrl);
+    }
+  });
+
+  it('falls back to a same-named entry with a working image', () => {
+    expect(getExerciseReference('Leg Extension')?.slug).toBe('leg-extension-369');
+    expect(getExerciseReference('Dumbbell Hip Thrust')?.slug).toBe('dumbbell-hip-thrust-1642');
   });
 });
 
